@@ -240,7 +240,7 @@ def summarize_material(data: SummaryRequest) -> SummaryResponse:
         with db_transaction(dictionary=True, buffered=True) as (_, cursor):
             cursor.execute(
                 """
-                SELECT id, title, notes, summary_text
+                SELECT id, title, extracted_text, summary_simple
                 FROM study_materials
                 WHERE id = %s
                 """,
@@ -250,7 +250,7 @@ def summarize_material(data: SummaryRequest) -> SummaryResponse:
             if material is None:
                 raise HTTPException(status_code=404, detail="Study material not found.")
 
-            source_text = (material.get("summary_text") or material.get("notes") or str(material["title"])).strip()
+            source_text = (material.get("summary_simple") or material.get("extracted_text") or str(material["title"])).strip()
             content_hash = llm_service.compute_hash(
                 str(material["title"]),
                 source_text,
@@ -266,8 +266,8 @@ def summarize_material(data: SummaryRequest) -> SummaryResponse:
             else:
                 result = llm_service.summarize_material(
                     title=str(material["title"]),
-                    notes=material.get("notes"),
-                    existing_summary=material.get("summary_text"),
+                    notes=material.get("extracted_text"),
+                    existing_summary=material.get("summary_simple"),
                     max_words=data.max_words,
                     language=data.language,
                     focus=data.focus,
@@ -289,7 +289,7 @@ def summarize_material(data: SummaryRequest) -> SummaryResponse:
                 cursor.execute(
                     """
                     UPDATE study_materials
-                    SET summary_text = %s
+                    SET summary_simple = %s
                     WHERE id = %s
                     """,
                     (summary_text, data.material_id),
